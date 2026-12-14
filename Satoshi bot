@@ -1,0 +1,74 @@
+from flask import Flask, jsonify
+import threading
+import time
+import random
+
+app = Flask(__name__)
+
+# SATOSHI BOT SETTINGS
+PAIR = "BTCUSD"
+LOT = 0.01
+TP_PROFIT = 2.0   # $2 profit
+SL_LOSS = -4.0    # -$4 loss
+MAX_TRADES = 4
+
+trades = []
+balance = 1000.0
+bot_running = True
+
+def satoshi_logic():
+    global balance
+    print("Satoshi Bot Started - BTCUSD - TP $2 / SL -$4 - Max 4 trades")
+    while bot_running:
+        # If less than 4 trades, open new trade
+        if len(trades) < MAX_TRADES:
+            trade = {
+                "id": len(trades) + 1,
+                "pair": PAIR,
+                "lot": LOT,
+                "entry": 97000 + random.randint(-500, 500),
+                "profit": 0.0,
+                "status": "open"
+            }
+            trades.append(trade)
+            print(f"Opened trade {trade['id']} - {PAIR} Lot {LOT}")
+        
+        # Update trades
+        for t in trades:
+            if t["status"] == "open":
+                # Simulate price move
+                t["profit"] += random.uniform(-1.5, 1.5)
+                if t["profit"] >= TP_PROFIT:
+                    t["status"] = "closed TP $2"
+                    balance += TP_PROFIT
+                    print(f"Trade {t['id']} closed TP +$2")
+                elif t["profit"] <= SL_LOSS:
+                    t["status"] = "closed SL -$4"
+                    balance += SL_LOSS
+                    print(f"Trade {t['id']} closed SL -$4")
+        
+        # Remove closed trades
+        trades[:] = [t for t in trades if t["status"] == "open"]
+        time.sleep(5)
+
+@app.route("/")
+def home():
+    return jsonify({
+        "bot": "Satoshi Bot - NEW",
+        "status": "running",
+        "pair": PAIR,
+        "lot": LOT,
+        "tp": "$2",
+        "sl": "-$4",
+        "max_trades": MAX_TRADES,
+        "balance": balance,
+        "open_trades": trades
+    })
+
+@app.route("/status")
+def status():
+    return jsonify({"balance": balance, "open_trades": trades})
+
+if __name__ == "__main__":
+    threading.Thread(target=satoshi_logic, daemon=True).start()
+    app.run(host="0.0.0.0", port=10000)
